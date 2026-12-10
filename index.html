@@ -142,7 +142,7 @@
     </section>
 
     <section class="panel" id="camCard">
-      <header><span>cctv.live</span><button class="camToggle off" id="camBtn" type="button" aria-label="Nyalakan atau matikan kamera"><i></i><span id="camState">menghubungkan</span></button></header>
+      <header><span>kamera.live</span><button class="camToggle off" id="camBtn" type="button" aria-label="Nyalakan atau matikan kamera"><i></i><span id="camState">menghubungkan</span></button></header>
       <div class="camBody"><video id="cam" autoplay muted playsinline></video><div class="camMsg" id="camMsg">Menghubungkan kamera…</div></div>
     </section>
 
@@ -154,7 +154,7 @@
 
   <div class="quote" aria-live="off"><span class="qtrack" id="qtext"></span></div>
 
-  <footer>Powered By : Team IT RSBY 2026.</footer>
+  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika). Foto latar: Pexels dan Unsplash.</footer>
 </main>
 
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT">
@@ -162,7 +162,7 @@
     <div class="pop-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="popIcon" d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/></svg></div>
     <h2 id="popT">Waktunya Pulang</h2>
     <div class="pop-time" id="popTime">17:00</div>
-    <p id="popMsg">Terima kasih atas kerja keras hari ini, Selamat pulang dan hati-hati di jalan.</p>
+    <p id="popMsg">Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.</p>
     <button id="popClose" type="button">Tutup</button>
   </div>
 </div>
@@ -170,6 +170,7 @@
 <script>
 /* ===== PENGATURAN ===== */
 const START = 8, END = 17;               // jam masuk & pulang
+const BREAK_START = 12, BREAK_END = 13;  // jam istirahat mulai & selesai
 const WARN_SECONDS = 120;                // warna berubah 2 menit sebelum pulang
 const ADM4 = "32.76.01.1008";            // Kelurahan Pancoran Mas, Kota Depok (kode wilayah BMKG)
 
@@ -325,14 +326,20 @@ function fmt(ms){
 
 /* ===== Popup jam pulang ===== */
 let popTimer = null;
-const popShown = { masuk: "", pulang: "" };
+const popShown = { masuk: "", istirahat: "", selesai: "", pulang: "" };
 const POPUPS = {
   masuk:  { title:"Selamat Bekerja", hour:START, btn:"Siap, Semangat!",
             msg:"Selamat datang, IT RSBY! Semangat memulai hari, karena kerjamu menjaga layanan rumah sakit tetap berjalan lancar.",
             icon:"M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 5v3M5.2 10.2l1.8 1.8M18.8 10.2 17 12M2.5 15h2M19.5 15h2" },
   pulang: { title:"Waktunya Pulang", hour:END, btn:"Tutup",
             msg:"Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.",
-            icon:"M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" }
+            icon:"M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" },
+  istirahat: { title:"Waktunya Istirahat", hour:BREAK_START, btn:"Selamat Istirahat",
+            msg:"Saatnya rehat sejenak, IT RSBY. Makan siang dan isi tenaga dulu. Sampai jumpa kembali pukul " + p2(BREAK_END) + ":00.",
+            icon:"M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9ZM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2M11 3v2M14 3v2" },
+  selesai:  { title:"Istirahat Selesai", hour:BREAK_END, btn:"Siap Kembali Bekerja",
+            msg:"Waktu istirahat sudah selesai. Yuk kembali bekerja dengan semangat yang segar, IT RSBY!",
+            icon:"M13 3 5 14h6l-1 7 8-11h-6l1-7Z" }
 };
 function chime(){
   try{
@@ -376,6 +383,9 @@ function tick(){
   const start = at(now, START, 0), end = at(now, END, 0);
   const dayKey = now.toDateString();
   if (!weekend && now >= start && now - start < 30*60*1000 && popShown.masuk !== dayKey){ popShown.masuk = dayKey; showPop("masuk"); }
+  const bStart = at(now, BREAK_START, 0), bEnd = at(now, BREAK_END, 0);
+  if (!weekend && now >= bStart && now - bStart < 30*60*1000 && popShown.istirahat !== dayKey){ popShown.istirahat = dayKey; showPop("istirahat"); }
+  if (!weekend && now >= bEnd && now - bEnd < 30*60*1000 && popShown.selesai !== dayKey){ popShown.selesai = dayKey; showPop("selesai"); }
   if (!weekend && now >= end && now - end < 30*60*1000 && popShown.pulang !== dayKey){ popShown.pulang = dayKey; showPop("pulang"); }
   let label, target, pct, hint, warn = false;
 
