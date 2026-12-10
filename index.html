@@ -154,7 +154,7 @@
 
   <div class="quote" aria-live="off"><span class="qtrack" id="qtext"></span></div>
 
-  <footer>Powered By : Team IT RSBY 2027.</footer>
+  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), cadangan Open-Meteo. Foto latar: Pexels.</footer>
 </main>
 
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT">
@@ -162,7 +162,7 @@
     <div class="pop-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="popIcon" d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/></svg></div>
     <h2 id="popT">Waktunya Pulang</h2>
     <div class="pop-time" id="popTime">17:00</div>
-    <p id="popMsg">Terima kasih atas kerja keras hari ini, Selamat pulang dan hati-hati di jalan.</p>
+    <p id="popMsg">Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.</p>
     <button id="popClose" type="button">Tutup</button>
   </div>
 </div>
@@ -332,13 +332,13 @@ const POPUPS = {
             msg:"Selamat datang, IT RSBY! Semangat memulai hari, karena kerjamu menjaga layanan rumah sakit tetap berjalan lancar.",
             icon:"M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 5v3M5.2 10.2l1.8 1.8M18.8 10.2 17 12M2.5 15h2M19.5 15h2" },
   pulang: { title:"Waktunya Pulang", hour:END, btn:"Tutup",
-            msg:"Terima kasih atas kerja keras hari ini, Selamat pulang dan hati-hati di jalan.",
+            msg:"Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.",
             icon:"M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" },
   istirahat: { title:"Waktunya Istirahat", hour:BREAK_START, btn:"Selamat Istirahat",
-            msg:"Saatnya rehat sejenak. Makan siang dan isi tenaga dulu. Sampai jumpa kembali pukul " + p2(BREAK_END) + ":00.",
+            msg:"Saatnya rehat sejenak, IT RSBY. Makan siang dan isi tenaga dulu. Sampai jumpa kembali pukul " + p2(BREAK_END) + ":00.",
             icon:"M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9ZM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2M11 3v2M14 3v2" },
   selesai:  { title:"Istirahat Selesai", hour:BREAK_END, btn:"Siap Kembali Bekerja",
-            msg:"Waktu istirahat sudah selesai. Yuk kembali bekerja dengan semangat Team IT RSBY!",
+            msg:"Waktu istirahat sudah selesai. Yuk kembali bekerja dengan semangat yang segar, IT RSBY!",
             icon:"M13 3 5 14h6l-1 7 8-11h-6l1-7Z" }
 };
 function chime(){
@@ -448,12 +448,15 @@ async function startCam(){
 $("camBtn").addEventListener("click", () => { camStream ? stopCam() : startCam(); });
 startCam();
 
-/* ===== Cuaca dari BMKG ===== */
+/* ===== Cuaca: BMKG (utama) dengan Open-Meteo sebagai cadangan ===== */
+const COORD = { lat:-6.4025, lon:106.7942 };   // perkiraan titik Pancoran Mas, Depok (untuk cadangan)
+const PLACE = "Pancoran Mas, Depok";
+
 function ikon(desc, hour){
-  const d = desc.toLowerCase();
+  const d = String(desc).toLowerCase();
   if (d.includes("petir")) return "⛈️";
   if (d.includes("ringan") && d.includes("hujan")) return "🌦️";
-  if (d.includes("hujan")) return "🌧️";
+  if (d.includes("hujan") || d.includes("gerimis")) return "🌧️";
   if (d.includes("kabut") || d.includes("kabur") || d.includes("asap")) return "🌫️";
   if (d.includes("cerah berawan")) return hour >= 18 || hour < 6 ? "☁️" : "🌤️";
   if (d.includes("berawan")) return "☁️";
@@ -461,50 +464,84 @@ function ikon(desc, hour){
   return "🌡️";
 }
 
-async function fetchBMKG(){
+function timedFetch(url, ms){
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  return fetch(url, { signal:c.signal }).finally(() => clearTimeout(t));
+}
+
+function renderWeather(w){
+  $("loc").textContent = w.place + " · " + w.source;
+  $("weather").innerHTML =
+    '<div class="w-main"><div class="w-ico">' + w.ico + '</div><div><div class="w-temp">' + w.t +
+    '°C</div><div class="w-desc">' + esc(w.desc) + '</div></div></div>' +
+    '<div class="w-list">' +
+    '<div>Kelembapan<b>' + esc(w.hu) + '%</b></div>' +
+    '<div>Suhu hari ini<b>' + w.tmin + '° – ' + w.tmax + '°C</b></div>' +
+    '<div>Angin<b>' + w.ws + ' km/j</b></div>' +
+    '<div>Potensi hujan<b>' + esc(w.rain) + '</b></div>' +
+    '</div>' +
+    (w.next.length ? '<div class="next">' + w.next.map(n =>
+      '<div>' + p2(n.h) + ':00<b>' + n.ico + ' ' + n.t + '°</b></div>').join("") + '</div>' : "");
+}
+
+/* --- Sumber 1: BMKG (lewat proxy Vercel, lalu langsung dari browser) --- */
+async function weatherBMKG(){
   const urls = ["/api/cuaca?adm4=" + ADM4, "https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=" + ADM4];
+  let j = null;
   for (const u of urls){
-    try { const r = await fetch(u); if (r.ok) return await r.json(); } catch(e){}
+    try { const r = await timedFetch(u, 7000); if (r.ok){ j = await r.json(); break; } console.warn("BMKG", u, r.status); }
+    catch(e){ console.warn("BMKG", u, e.name); }
   }
-  throw new Error("BMKG tidak dapat diakses");
+  if (!j) throw new Error("BMKG tidak dapat diakses");
+  const list = ((j.data && j.data[0] && j.data[0].cuaca) || []).flat().map(e => ({
+    ...e, time: new Date(String(e.utc_datetime).replace(" ","T") + "Z")
+  })).filter(e => !isNaN(e.time)).sort((a,b) => a.time - b.time);
+  if (!list.length) throw new Error("data BMKG kosong");
+  const nowMs = Date.now();
+  let ci = 0, best = Infinity;
+  list.forEach((e,i) => { const d = Math.abs(e.time - nowMs); if (d < best){ best = d; ci = i; } });
+  const c = list[ci], today = new Date().toDateString();
+  const todayList = list.filter(e => e.time.toDateString() === today);
+  const temps = (todayList.length ? todayList : [c]).map(e => Number(e.t));
+  const rain = todayList.some(e => String(e.weather_desc).toLowerCase().includes("hujan"));
+  return {
+    place: PLACE, source:"BMKG",
+    ico: ikon(c.weather_desc, c.time.getHours()), t: Math.round(c.t), desc: c.weather_desc,
+    hu: c.hu, tmin: Math.min(...temps), tmax: Math.max(...temps), ws: Math.round(c.ws),
+    rain: rain ? "Ada hari ini" : "Tidak ada",
+    next: list.slice(ci + 1, ci + 4).map(e => ({ h:e.time.getHours(), ico: ikon(e.weather_desc, e.time.getHours()), t: Math.round(e.t) }))
+  };
+}
+
+/* --- Sumber 2 (cadangan): Open-Meteo, gratis tanpa kunci --- */
+const WMO = {0:["Cerah","☀️"],1:["Cerah berawan","🌤️"],2:["Berawan sebagian","⛅"],3:["Berawan","☁️"],45:["Berkabut","🌫️"],48:["Berkabut","🌫️"],
+  51:["Gerimis ringan","🌦️"],53:["Gerimis","🌦️"],55:["Gerimis lebat","🌧️"],61:["Hujan ringan","🌦️"],63:["Hujan sedang","🌧️"],65:["Hujan lebat","🌧️"],
+  80:["Hujan lokal ringan","🌦️"],81:["Hujan lokal","🌧️"],82:["Hujan lokal lebat","⛈️"],95:["Hujan petir","⛈️"],96:["Hujan petir","⛈️"],99:["Hujan petir","⛈️"]};
+async function weatherOpenMeteo(){
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + COORD.lat + "&longitude=" + COORD.lon +
+    "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m" +
+    "&hourly=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+    "&timezone=Asia%2FJakarta&forecast_days=2";
+  const r = await timedFetch(url, 8000); if (!r.ok) throw new Error("Open-Meteo " + r.status);
+  const j = await r.json(), c = j.current, d = j.daily, hr = j.hourly;
+  const info = code => WMO[code] || ["Tidak diketahui","🌡️"];
+  const nowH = c.time.slice(0,13);                       // contoh "2026-12-10T14"
+  let idx = hr.time.findIndex(t => t.slice(0,13) === nowH); if (idx < 0) idx = 0;
+  const next = [3,6,9].map(k => idx + k).filter(i => i < hr.time.length).map(i => ({
+    h: Number(hr.time[i].slice(11,13)), ico: info(hr.weather_code[i])[1], t: Math.round(hr.temperature_2m[i]) }));
+  const [desc, ico] = info(c.weather_code);
+  return { place: PLACE, source:"Open-Meteo", ico, t: Math.round(c.temperature_2m), desc,
+    hu: c.relative_humidity_2m, tmin: Math.round(d.temperature_2m_min[0]), tmax: Math.round(d.temperature_2m_max[0]),
+    ws: Math.round(c.wind_speed_10m), rain: (d.precipitation_probability_max[0] ?? 0) + "%", next };
 }
 
 async function loadWeather(){
-  try{
-    const j = await fetchBMKG();
-    const lok = j.lokasi || (j.data && j.data[0] && j.data[0].lokasi) || {};
-    const list = ((j.data && j.data[0] && j.data[0].cuaca) || []).flat().map(e => ({
-      ...e, time: new Date(String(e.utc_datetime).replace(" ","T") + "Z")
-    })).sort((a,b) => a.time - b.time);
-    if (!list.length) throw new Error("kosong");
-
-    const nowMs = Date.now();
-    let ci = 0, best = Infinity;
-    list.forEach((e,i) => { const d = Math.abs(e.time - nowMs); if (d < best){ best = d; ci = i; } });
-    const c = list[ci];
-    const today = new Date().toDateString();
-    const todayList = list.filter(e => e.time.toDateString() === today);
-    const temps = (todayList.length ? todayList : [c]).map(e => Number(e.t));
-    const rain = todayList.some(e => String(e.weather_desc).toLowerCase().includes("hujan"));
-    const next = list.slice(ci + 1, ci + 4);
-
-    $("loc").textContent = lok.desa ? [lok.desa, lok.kotkab].filter(Boolean).join(", ") : "bmkg";
-    $("weather").innerHTML =
-      '<div class="w-main"><div class="w-ico">' + ikon(c.weather_desc, c.time.getHours()) + '</div><div><div class="w-temp">' + Math.round(c.t) +
-      '°C</div><div class="w-desc">' + esc(c.weather_desc) + '</div></div></div>' +
-      '<div class="w-list">' +
-      '<div>Kelembapan<b>' + esc(c.hu) + '%</b></div>' +
-      '<div>Suhu hari ini<b>' + Math.min(...temps) + '° – ' + Math.max(...temps) + '°C</b></div>' +
-      '<div>Angin<b>' + Math.round(c.ws) + ' km/j</b></div>' +
-      '<div>Potensi hujan<b>' + (rain ? "Ada hari ini" : "Tidak ada") + '</b></div>' +
-      '</div>' +
-      (next.length ? '<div class="next">' + next.map(e =>
-        '<div>' + p2(e.time.getHours()) + ':00<b>' + ikon(e.weather_desc, e.time.getHours()) + ' ' + Math.round(e.t) + '°</b></div>').join("") + '</div>' : "");
-  }catch(e){
-    $("weather").innerHTML = '<p class="hint">Data BMKG belum dapat dimuat. Muat ulang halaman, atau periksa kode wilayah (ADM4) di index.html.</p>';
-  }
+  try { return renderWeather(await weatherBMKG()); } catch(e){ console.warn("Cuaca BMKG gagal:", e.message); }
+  try { return renderWeather(await weatherOpenMeteo()); } catch(e){ console.warn("Cuaca cadangan gagal:", e.message); }
+  if (!$("weather").querySelector(".w-main"))   // jangan hapus data lama jika sudah pernah tampil
+    $("weather").innerHTML = '<p class="hint" style="margin:0">Data cuaca belum dapat dimuat. Periksa koneksi internet, halaman akan mencoba lagi otomatis.</p>';
 }
-loadWeather(); setInterval(loadWeather, 30*60*1000);
+loadWeather(); setInterval(loadWeather, 30*60*1000); setTimeout(() => { if (!$("weather").querySelector(".w-main")) loadWeather(); }, 60*1000);
 </script>
 </body>
 </html>
