@@ -108,14 +108,19 @@
     -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
   .qtrack{display:inline-block;white-space:nowrap;padding-left:100%;font-weight:300;font-size:1.2rem;letter-spacing:.03em;color:var(--date);text-shadow:0 2px 14px rgba(0,0,0,.7);will-change:transform}
   @keyframes qscroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
-  /* Webcam */
-  .camToggle{display:flex;align-items:center;gap:.5rem;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
-  .camToggle:focus-visible{outline:2px solid var(--ac);outline-offset:3px;border-radius:4px}
-  .camToggle.off i{background:var(--soft)}
-  .camBody{position:relative;flex:1;min-height:8.5rem;background:rgba(0,0,0,.38)}
-  .camBody video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-  .camMsg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:var(--soft);font-size:.78rem;line-height:1.55}
-  .camMsg[hidden]{display:none}
+  /* Kalender */
+  .calBody{padding:.5rem .85rem .6rem}
+  .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0;text-align:center}
+  .cal .dow{font-size:.58rem;font-weight:600;letter-spacing:.05em;color:var(--soft);padding:.1rem 0 .2rem}
+  .cal .dow.off{color:#ff9a9e}
+  .cal .d{margin:0 .22rem;height:1.3rem;line-height:1.3rem;font-size:.72rem;border-radius:99px;color:var(--ink);font-variant-numeric:tabular-nums;cursor:default}
+  .cal .d.blank{visibility:hidden}
+  .cal .d.off{color:#ff9a9e}
+  .cal .d.today{background:var(--ac);color:#08121a;font-weight:700;box-shadow:0 0 14px var(--glow)}
+  .cal .d.today.off{background:#ff8f94;color:#2a0508;box-shadow:0 0 14px rgba(255,120,125,.45)}
+  .calLegend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.15rem .6rem;margin-top:.45rem;padding-top:.4rem;border-top:1px solid var(--line);font-size:.62rem;color:var(--soft)}
+  .calLegend span{display:flex;align-items:center;gap:.3rem}
+  .calLegend i{width:.48rem;height:.48rem;border-radius:50%;display:inline-block}
   h1,.clock,.clock span,.qtrack,.date,.cursor,.panel header,.panel header i,.w-temp,.lbl,.hint{transition:color 1.6s ease,background-color 1.6s ease,text-shadow 1.6s ease}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.qtrack{display:block;padding-left:0;white-space:normal;text-align:center}}
 </style>
@@ -141,9 +146,9 @@
       </div>
     </section>
 
-    <section class="panel" id="camCard">
-      <header><span>kamera.live</span><button class="camToggle off" id="camBtn" type="button" aria-label="Nyalakan atau matikan kamera"><i></i><span id="camState">menghubungkan</span></button></header>
-      <div class="camBody"><video id="cam" autoplay muted playsinline></video><div class="camMsg" id="camMsg">Menghubungkan kamera…</div></div>
+    <section class="panel" id="calCard">
+      <header><span>kalender.ics</span><span id="calTitle">Kalender</span></header>
+      <div class="body calBody"><div class="cal" id="cal"></div><div class="calLegend" id="calLegend"></div></div>
     </section>
 
     <section class="panel">
@@ -154,7 +159,7 @@
 
   <div class="quote" aria-live="off"><span class="qtrack" id="qtext"></span></div>
 
-  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), cadangan Open-Meteo. Foto latar: Pexels.</footer>
+  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), cadangan Open-Meteo. Hari libur: SKB 3 Menteri. Foto latar: Pexels.</footer>
 </main>
 
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT">
@@ -309,6 +314,62 @@ function applyBg(d){
   });
 }
 
+/* ===== Tanggal merah Indonesia (libur nasional, SKB 3 Menteri) =====
+   Hanya tanggal merah yang dihitung libur. Tahun yang tersedia: 2026 dan 2027. */
+const HOLIDAY_DATA = [
+  "2026-01-01|n|Tahun Baru 2026 Masehi","2026-01-16|n|Isra Mikraj Nabi Muhammad SAW",
+  "2026-02-17|n|Tahun Baru Imlek 2577 Kongzili","2026-03-19|n|Hari Suci Nyepi (Tahun Baru Saka 1948)",
+  "2026-03-21|n|Idulfitri 1447 H","2026-03-22|n|Idulfitri 1447 H",
+  "2026-04-03|n|Wafat Yesus Kristus","2026-04-05|n|Kebangkitan Yesus Kristus (Paskah)",
+  "2026-05-01|n|Hari Buruh Internasional","2026-05-14|n|Kenaikan Yesus Kristus",
+  "2026-05-27|n|Iduladha 1447 H","2026-05-31|n|Hari Raya Waisak 2570 BE",
+  "2026-06-01|n|Hari Lahir Pancasila","2026-06-16|n|Tahun Baru Islam 1448 H",
+  "2026-08-17|n|Hari Kemerdekaan RI","2026-08-25|n|Maulid Nabi Muhammad SAW",
+  "2026-12-25|n|Hari Raya Natal","2027-01-01|n|Tahun Baru 2027 Masehi",
+  "2027-01-05|n|Isra Mikraj Nabi Muhammad SAW","2027-02-06|n|Tahun Baru Imlek 2578 Kongzili",
+  "2027-03-08|n|Hari Suci Nyepi (Tahun Baru Saka 1949)","2027-03-10|n|Idulfitri 1448 H",
+  "2027-03-11|n|Idulfitri 1448 H","2027-03-26|n|Wafat Yesus Kristus",
+  "2027-03-28|n|Kebangkitan Yesus Kristus (Paskah)","2027-05-01|n|Hari Buruh Internasional",
+  "2027-05-06|n|Kenaikan Yesus Kristus","2027-05-17|n|Iduladha 1448 H",
+  "2027-05-20|n|Hari Raya Waisak 2571 BE","2027-06-01|n|Hari Lahir Pancasila",
+  "2027-06-06|n|Tahun Baru Islam 1449 H","2027-08-15|n|Maulid Nabi Muhammad SAW",
+  "2027-08-17|n|Hari Kemerdekaan RI","2027-12-25|n|Hari Raya Natal",
+  "2027-12-26|n|Isra Mikraj Nabi Muhammad SAW"
+];
+const HOLIDAYS = {};
+HOLIDAY_DATA.forEach(r => { const [k, type, name] = r.split("|"); HOLIDAYS[k] = { type, name }; });
+const HOLIDAY_YEARS = [2026, 2027];
+const ymd = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+const holidayOf = d => HOLIDAYS[ymd(d)] || null;
+function isOff(d){                    // libur = Sabtu, Minggu, dan tanggal merah
+  if (d.getDay() === 0 || d.getDay() === 6) return true;
+  return !!holidayOf(d);
+}
+
+/* ===== Kalender sebulan penuh ===== */
+let calDay = "";
+function renderCalendar(now){
+  const y = now.getFullYear(), m = now.getMonth(), today = now.getDate();
+  const days = new Date(y, m + 1, 0).getDate(), offset = (new Date(y, m, 1).getDay() + 6) % 7;   // minggu mulai Senin
+  let html = ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map((n,i) => '<div class="dow' + (i >= 5 ? " off" : "") + '">' + n + '</div>').join("");
+  for (let i = 0; i < offset; i++) html += '<div class="d blank">0</div>';
+  let kerja = 0, libur = 0;
+  for (let d = 1; d <= days; d++){
+    const dt = new Date(y, m, d), h = holidayOf(dt), off = isOff(dt), wk = dt.getDay() === 0 || dt.getDay() === 6;
+    let cls = "d", tip;
+    if (off){ cls += " off"; libur++; } else { kerja++; }
+    if (d === today) cls += " today";
+    tip = h ? "Tanggal merah: " + h.name : (wk ? "Akhir pekan (libur)" : "Hari kerja");
+    html += '<div class="' + cls + '" title="' + esc(tip) + '">' + d + '</div>';
+  }
+  $("cal").innerHTML = html;
+  $("calTitle").textContent = BULAN[m] + " " + y;
+  $("calLegend").innerHTML =
+    '<span><i style="background:var(--ac)"></i>kerja ' + kerja + '</span>' +
+    '<span><i style="background:#ff9a9e"></i>libur ' + libur + '</span>' +
+    (HOLIDAY_YEARS.includes(y) ? "" : '<span style="flex-basis:100%">Tanggal merah tahun ' + y + ' belum diisi, hanya Sabtu dan Minggu.</span>');
+}
+
 function salam(h){
   if (h >= 4 && h < 11) return "pagi";
   if (h >= 11 && h < 15) return "siang";
@@ -316,7 +377,7 @@ function salam(h){
   return "malam";
 }
 function at(base, h, addDays){ const d = new Date(base); d.setDate(d.getDate()+addDays); d.setHours(h,0,0,0); return d; }
-function nextWorkStart(now){ let add = 1; while ([0,6].includes(at(now,0,add).getDay())) add++; return at(now, START, add); }
+function nextWorkStart(now){ let add = 1; while (isOff(at(now,0,add))) add++; return at(now, START, add); }
 function fmt(ms){
   const t = Math.max(0, Math.floor(ms/1000));
   const d = Math.floor(t/86400), h = Math.floor(t%86400/3600), m = Math.floor(t%3600/60), s = t%60;
@@ -332,13 +393,13 @@ const POPUPS = {
             msg:"Selamat datang, IT RSBY! Semangat memulai hari, karena kerjamu menjaga layanan rumah sakit tetap berjalan lancar.",
             icon:"M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 5v3M5.2 10.2l1.8 1.8M18.8 10.2 17 12M2.5 15h2M19.5 15h2" },
   pulang: { title:"Waktunya Pulang", hour:END, btn:"Tutup",
-            msg:"Terima kasih atas kerja keras hari ini. Selamat pulang dan hati-hati di jalan.",
+            msg:"Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.",
             icon:"M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5" },
   istirahat: { title:"Waktunya Istirahat", hour:BREAK_START, btn:"Selamat Istirahat",
-            msg:"Saatnya rehat sejenak. Makan siang dan isi tenaga dulu. Sampai jumpa kembali pukul " + p2(BREAK_END) + ":00.",
+            msg:"Saatnya rehat sejenak, IT RSBY. Makan siang dan isi tenaga dulu. Sampai jumpa kembali pukul " + p2(BREAK_END) + ":00.",
             icon:"M5 9h11v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V9ZM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2M11 3v2M14 3v2" },
   selesai:  { title:"Istirahat Selesai", hour:BREAK_END, btn:"Siap Kembali Bekerja",
-            msg:"Waktu istirahat sudah selesai. Yuk kembali bekerja dengan semangat IT RSBY!",
+            msg:"Waktu istirahat sudah selesai. Yuk kembali bekerja dengan semangat yang segar, IT RSBY!",
             icon:"M13 3 5 14h6l-1 7 8-11h-6l1-7Z" }
 };
 function chime(){
@@ -379,9 +440,10 @@ function tick(){
   $("ss").textContent = p2(now.getSeconds());
   $("date").textContent = HARI[now.getDay()] + ", " + now.getDate() + " " + BULAN[now.getMonth()] + " " + now.getFullYear();
 
-  const weekend = [0,6].includes(now.getDay());
+  const weekend = isOff(now), hol = holidayOf(now);
   const start = at(now, START, 0), end = at(now, END, 0);
   const dayKey = now.toDateString();
+  if (calDay !== dayKey){ calDay = dayKey; renderCalendar(now); }
   if (!weekend && now >= start && now - start < 30*60*1000 && popShown.masuk !== dayKey){ popShown.masuk = dayKey; showPop("masuk"); }
   const bStart = at(now, BREAK_START, 0), bEnd = at(now, BREAK_END, 0);
   if (!weekend && now >= bStart && now - bStart < 30*60*1000 && popShown.istirahat !== dayKey){ popShown.istirahat = dayKey; showPop("istirahat"); }
@@ -401,9 +463,9 @@ function tick(){
   } else if (!weekend && now < start){
     label = "Jam masuk kerja dalam"; target = start; pct = 0; hint = "Masuk pukul 08:00";
   } else {
-    label = weekend ? "Libur akhir pekan. Masuk kerja lagi dalam" : "Jam kerja selesai. Masuk kerja lagi dalam";
+    label = weekend ? ((hol && hol.type === "n") ? "Libur nasional. Masuk kerja lagi dalam" : "Libur akhir pekan. Masuk kerja lagi dalam") : "Jam kerja selesai. Masuk kerja lagi dalam";
     target = nextWorkStart(now); pct = weekend ? 0 : 100;
-    hint = "Masuk berikutnya " + HARI[target.getDay()] + " pukul 08:00";
+    hint = ((weekend && hol) ? hol.name + ". " : "") + "Masuk berikutnya " + HARI[target.getDay()] + ", " + target.getDate() + " " + BULAN[target.getMonth()] + " pukul 08:00";
   }
   $("cdCard").classList.toggle("warn", warn);
   $("state").textContent = warn ? "pulang!" : (target === end ? "running" : "standby");
@@ -413,40 +475,6 @@ function tick(){
   $("cdHint").textContent = hint;
 }
 tick(); setInterval(tick, 1000);
-
-/* ===== Webcam (lokal di browser, tidak direkam dan tidak diunggah) ===== */
-let camStream = null;
-function camShow(text, state){
-  const m = $("camMsg"); m.textContent = text; m.hidden = false;
-  $("camState").textContent = state || "off"; $("camBtn").classList.add("off");
-}
-function stopCam(text){
-  if (camStream){ camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-  $("cam").srcObject = null;
-  camShow(text || "Kamera dimatikan. Klik tulisan \u201Coff\u201D di atas untuk menyalakan lagi.");
-}
-async function startCam(){
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
-    return camShow("Kamera tidak didukung. Buka halaman lewat alamat https, misalnya dari Vercel.");
-  }
-  camShow("Menghubungkan kamera…", "menghubungkan");
-  try{
-    camStream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:1280}, height:{ideal:720}, facingMode:"user" }, audio:false });
-    const v = $("cam"); v.srcObject = camStream;
-    try { await v.play(); } catch(e){}
-    $("camMsg").hidden = true; $("camState").textContent = "live"; $("camBtn").classList.remove("off");
-    camStream.getVideoTracks()[0].addEventListener("ended", () => stopCam("Kamera terputus. Klik tulisan \u201Coff\u201D di atas untuk mencoba lagi."));
-  }catch(e){
-    camStream = null;
-    const name = e && e.name;
-    if (name === "NotAllowedError" || name === "SecurityError") camShow("Izin kamera ditolak. Klik ikon kamera di kolom alamat browser, pilih Izinkan, lalu klik tulisan \u201Coff\u201D di atas.");
-    else if (name === "NotFoundError" || name === "DevicesNotFoundError") camShow("Webcam tidak ditemukan di komputer ini.");
-    else if (name === "NotReadableError") camShow("Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu, lalu klik tulisan \u201Coff\u201D di atas.");
-    else camShow("Kamera tidak dapat dibuka. Klik tulisan \u201Coff\u201D di atas untuk mencoba lagi.");
-  }
-}
-$("camBtn").addEventListener("click", () => { camStream ? stopCam() : startCam(); });
-startCam();
 
 /* ===== Cuaca: BMKG (utama) dengan Open-Meteo sebagai cadangan ===== */
 const COORD = { lat:-6.4025, lon:106.7942 };   // perkiraan titik Pancoran Mas, Depok (untuk cadangan)
