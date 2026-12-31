@@ -162,7 +162,7 @@
 
   <div class="quote" aria-live="off"><span class="qtrack" id="qtext"></span></div>
 
-  <footer>Powered By : Team IT RSBY 2027.</footer>
+  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), cadangan Open-Meteo. Hari libur: SKB 3 Menteri. Foto latar: Pexels.</footer>
 </main>
 
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT">
@@ -170,7 +170,7 @@
     <div class="pop-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="popIcon" d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/></svg></div>
     <h2 id="popT">Waktunya Pulang</h2>
     <div class="pop-time" id="popTime">17:00</div>
-    <p id="popMsg">Terima kasih atas kerja keras hari ini. Selamat dan hati-hati di jalan.</p>
+    <p id="popMsg">Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.</p>
     <button id="popClose" type="button">Tutup</button>
   </div>
 </div>
@@ -196,19 +196,19 @@ if (q && /^\d{1,2}:\d{2}(:\d{2})?$/.test(q)) {
 }
 const getNow = () => new Date(Date.now() + OFFSET);
 
-/* Latar belakang: 48 wallpaper gratis beresolusi tinggi dari Pexels, berganti tiap 30 menit.
+/* Latar belakang: 48 wallpaper gratis beresolusi tinggi dari Pexels (diperbarui akhir 2026), berganti tiap 30 menit.
    2 tema bergantian: alam (24 gambar) dan teknologi (24 gambar). Angka = ID foto Pexels.
    Gambar dimuat 1920 piksel agar tajam. Jika sebuah gambar gagal dimuat, dicoba gambar berikutnya
    di tema yang sama, lalu gambar cadangan Picsum. */
 const THEME_IMAGES = [
-  // 0: alam
-  [27561824,2080960,1323550,27222020,20572569,592077,3863216,9687907,
-   29569056,31132146,9744509,2088167,28893475,34551555,27954298,371589,
-   371629,10229606,14212003,17559575,17038850,17038848,36388602,17038851],
-  // 1: teknologi
-  [28494632,12489187,30547577,29506609,40292559,39449112,2182863,33798621,
-   7562087,3612932,29738253,2387532,40449920,2115256,30353201,30353205,
-   13988975,17323801,17489150,17489163,5480781,6466141,5408005,5203849]
+  // 0: alam (17 foto terbaru dari 2024-2026, lalu foto lama pilihan)
+  [40547091,40335315,37792729,36913951,36388602,35484117,34551555,31132146,
+   30984346,29569056,29046353,29030840,28893475,27954298,27561824,27292019,
+   27222020,17038850,17038848,17038851,16831439,20572569,9744509,9687907],
+  // 1: teknologi (11 foto terbaru dari 2024-2026, lalu foto lama pilihan)
+  [40449920,40292559,39449112,37605913,33798621,30547577,30353205,30353201,
+   29738253,29506609,28494632,12489187,2182863,7562087,3612932,2387532,
+   2115256,13988975,17323801,17489150,17489163,5480781,6466141,5408005]
 ];
 const imgUrl = v => "https://images.pexels.com/photos/" + v + "/pexels-photo-" + v + ".jpeg?auto=compress&cs=tinysrgb&w=1920";
 function slotUrls(slot){            // slot 0..47; alam dan teknologi bergantian tiap slot
