@@ -109,17 +109,20 @@
   .qtrack{display:inline-block;white-space:nowrap;padding-left:100%;font-weight:300;font-size:1.2rem;letter-spacing:.03em;color:var(--date);text-shadow:0 2px 14px rgba(0,0,0,.7);will-change:transform}
   @keyframes qscroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
   /* Kalender */
-  .calBody{padding:.5rem .85rem .6rem}
+  .calBody{padding:.45rem .85rem .55rem}
   .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0;text-align:center}
   .cal .dow{font-size:.58rem;font-weight:600;letter-spacing:.05em;color:var(--soft);padding:.1rem 0 .2rem}
   .cal .dow.off{color:#ff9a9e}
-  .cal .d{margin:0 .22rem;height:1.3rem;line-height:1.3rem;font-size:.72rem;border-radius:99px;color:var(--ink);font-variant-numeric:tabular-nums;cursor:default}
+  .cal .d{margin:0 .22rem;height:1.2rem;line-height:1.2rem;font-size:.72rem;border-radius:99px;color:var(--ink);font-variant-numeric:tabular-nums;cursor:default}
   .cal .d.blank{visibility:hidden}
   .cal .d.off{color:#ff9a9e}
   .cal .d.today{background:var(--ac);color:#08121a;font-weight:700;box-shadow:0 0 14px var(--glow)}
   .cal .d.today.off{background:#ff8f94;color:#2a0508;box-shadow:0 0 14px rgba(255,120,125,.45)}
   .calLegend{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.15rem .6rem;margin-top:.45rem;padding-top:.4rem;border-top:1px solid var(--line);font-size:.62rem;color:var(--soft)}
   .calLegend span{display:flex;align-items:center;gap:.3rem}
+  .calHol{display:flex;flex-wrap:wrap;gap:.1rem .75rem;margin-top:.35rem;font-size:.64rem;line-height:1.35;color:var(--ink)}
+  .calHol b{color:#ff9a9e;font-weight:700;margin-right:.28rem}
+  .calHol .none{color:var(--soft)}
   .calLegend i{width:.48rem;height:.48rem;border-radius:50%;display:inline-block}
   h1,.clock,.clock span,.qtrack,.date,.cursor,.panel header,.panel header i,.w-temp,.lbl,.hint{transition:color 1.6s ease,background-color 1.6s ease,text-shadow 1.6s ease}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.qtrack{display:block;padding-left:0;white-space:normal;text-align:center}}
@@ -148,7 +151,7 @@
 
     <section class="panel" id="calCard">
       <header><span>kalender.ics</span><span id="calTitle">Kalender</span></header>
-      <div class="body calBody"><div class="cal" id="cal"></div><div class="calLegend" id="calLegend"></div></div>
+      <div class="body calBody"><div class="cal" id="cal"></div><div class="calLegend" id="calLegend"></div><div class="calHol" id="calHol"></div></div>
     </section>
 
     <section class="panel">
@@ -159,7 +162,7 @@
 
   <div class="quote" aria-live="off"><span class="qtrack" id="qtext"></span></div>
 
-  <footer>Powered By : Team IT RSBY 2027.</footer>
+  <footer>Sumber data cuaca: BMKG (Badan Meteorologi, Klimatologi, dan Geofisika), cadangan Open-Meteo. Hari libur: SKB 3 Menteri. Foto latar: Pexels.</footer>
 </main>
 
 <div class="pop" id="pop" role="dialog" aria-modal="true" aria-labelledby="popT">
@@ -167,7 +170,7 @@
     <div class="pop-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="popIcon" d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5h4v5"/></svg></div>
     <h2 id="popT">Waktunya Pulang</h2>
     <div class="pop-time" id="popTime">17:00</div>
-    <p id="popMsg">Terima kasih atas kerja keras hari ini. Selamat pulang dan hati-hati di jalan.</p>
+    <p id="popMsg">Terima kasih atas kerja keras hari ini, IT RSBY. Simpan pekerjaan Anda dan hati-hati di jalan.</p>
     <button id="popClose" type="button">Tutup</button>
   </div>
 </div>
@@ -354,16 +357,26 @@ function renderCalendar(now){
   let html = ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].map((n,i) => '<div class="dow' + (i >= 5 ? " off" : "") + '">' + n + '</div>').join("");
   for (let i = 0; i < offset; i++) html += '<div class="d blank">0</div>';
   let kerja = 0, libur = 0;
+  const hols = [];
   for (let d = 1; d <= days; d++){
     const dt = new Date(y, m, d), h = holidayOf(dt), off = isOff(dt), wk = dt.getDay() === 0 || dt.getDay() === 6;
     let cls = "d", tip;
     if (off){ cls += " off"; libur++; } else { kerja++; }
     if (d === today) cls += " today";
+    if (h) hols.push({ d, name: h.name });
     tip = h ? "Tanggal merah: " + h.name : (wk ? "Akhir pekan (libur)" : "Hari kerja");
     html += '<div class="' + cls + '" title="' + esc(tip) + '">' + d + '</div>';
   }
   $("cal").innerHTML = html;
   $("calTitle").textContent = BULAN[m] + " " + y;
+  const groups = [];                                   // gabungkan tanggal berurutan yang namanya sama
+  hols.forEach(x => {
+    const g = groups[groups.length - 1];
+    if (g && g.name === x.name && g.to === x.d - 1) g.to = x.d; else groups.push({ from:x.d, to:x.d, name:x.name });
+  });
+  $("calHol").innerHTML = groups.length
+    ? groups.map(g => '<span><b>' + (g.from === g.to ? g.from : g.from + "\u2013" + g.to) + '</b>' + esc(g.name.replace(/\s*\([^)]*\)/g, "")) + '</span>').join("")
+    : '<span class="none">Tidak ada tanggal merah bulan ini.</span>';
   $("calLegend").innerHTML =
     '<span><i style="background:var(--ac)"></i>kerja ' + kerja + '</span>' +
     '<span><i style="background:#ff9a9e"></i>libur ' + libur + '</span>' +
